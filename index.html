@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Story Map Cards - 핑크 파스텔 드래그 앤 드롭 게임</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- HTMX -->
+  <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Nunito:wght@600;700;800&display=swap');
+
+    body {
+      font-family: 'Gowun Dodum', 'Nunito', sans-serif;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.9); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-popIn {
+      animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+    .animate-float {
+      animation: float 3s ease-in-out infinite;
+    }
+
+    /* 커스텀 스크롤바 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #fbcfe8;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #f472b6;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #ec4899;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen bg-pink-50 text-rose-950 flex flex-col font-sans selection:bg-pink-300 selection:text-rose-900 pb-12">
+
+  <!-- 상단 네비게이션 헤더 -->
+  <header class="sticky top-0 z-30 bg-rose-100/90 backdrop-blur-md border-b-2 border-pink-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 py-3 sm:px-6 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center space-x-3">
+        <div class="p-2.5 rounded-2xl bg-gradient-to-tr from-pink-400 to-rose-400 text-white shadow-md shadow-pink-300/50 animate-float">
+          <i data-lucide="heart" class="w-6 h-6 fill-current"></i>
+        </div>
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-pink-500 flex items-center gap-1">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Story Map Activity
+          </span>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-rose-800">
+            STORY MAP CARDS (Easy 11 Sentences)
+          </h1>
+        </div>
+      </div>
+
+      <!-- 컨트롤 버튼 모음 -->
+      <div class="flex items-center flex-wrap gap-2">
+        <button id="btn-toggle-trans" onclick="toggleTranslations()" class="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-rose-600 border-2 border-pink-200 hover:bg-pink-100 transition-all shadow-sm">
+          <i data-lucide="languages" class="w-3.5 h-3.5"></i>
+          <span id="label-trans">한글 해석</span>
+        </button>
+
+        <button id="btn-toggle-hint" onclick="toggleHint()" class="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-rose-600 border-2 border-pink-200 hover:bg-pink-100 transition-all shadow-sm">
+          <i data-lucide="help-circle" class="w-3.5 h-3.5"></i>
+          <span>힌트</span>
+        </button>
+
+        <button id="btn-sound" onclick="toggleSound()" class="p-2 rounded-xl bg-white text-rose-600 border-2 border-pink-200 hover:bg-pink-100 transition-colors shadow-sm" title="소리 토글">
+          <i id="icon-sound" data-lucide="volume-2" class="w-4 h-4 text-pink-500"></i>
+        </button>
+
+        <button onclick="resetGame()" class="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-rose-200 hover:bg-rose-300 text-rose-800 text-xs font-bold transition-all shadow-sm">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span>다시하기</span>
+        </button>
+
+        <button onclick="checkAnswers()" class="flex items-center space-x-1.5 px-4 py-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white text-xs sm:text-sm font-extrabold shadow-md shadow-pink-300/60 transition-all active:scale-95">
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          <span>정답 확인</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 진행도 프로그레스바 -->
+    <div class="w-full bg-pink-200/60 h-2">
+      <div id="progress-bar" class="h-full bg-gradient-to-r from-pink-400 via-rose-400 to-fuchsia-400 transition-all duration-300 ease-out" style="width: 0%"></div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-4 flex-1 flex flex-col gap-5 w-full">
+    
+    <!-- 가이드 안내 배너 -->
+    <div class="bg-white/90 border-2 border-pink-200 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 text-sm shadow-sm">
+      <div class="flex items-start sm:items-center gap-3">
+        <div class="p-2.5 rounded-2xl bg-pink-100 text-pink-500 shrink-0">
+          <i data-lucide="info" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <p class="text-rose-900 font-bold">
+            쉬운 문장 11개를 읽고 알맞은 영역(<span class="text-pink-600">Background, Motivation, Obstacle, Response, Purpose</span>)으로 나누어 보세요!
+          </p>
+          <p class="text-xs text-rose-500 mt-0.5 font-medium">
+            💡 카드를 <span class="font-bold text-pink-600">끌어서 놓거나(Drag)</span>, 카드를 <span class="font-bold text-pink-600">클릭 후 이동할 칸을 터치</span>하면 옮겨집니다.
+          </p>
+        </div>
+      </div>
+      
+      <div class="flex items-center gap-2.5 text-xs bg-pink-100/70 px-4 py-2 rounded-xl border border-pink-200 self-start md:self-auto font-bold">
+        <span class="text-rose-600">배치 현황:</span>
+        <span id="placed-status" class="font-extrabold text-pink-600 text-sm">0 / 11</span>
+        <span id="score-status" class="hidden px-2.5 py-0.5 rounded-full font-bold"></span>
+      </div>
+    </div>
+
+    <!-- 힌트 박스 -->
+    <div id="hint-banner" class="hidden bg-pink-100/80 border-2 border-pink-300 rounded-2xl p-4 text-xs text-rose-800 flex items-start gap-3 animate-popIn shadow-sm">
+      <i data-lucide="sparkles" class="w-5 h-5 text-pink-500 shrink-0 mt-0.5"></i>
+      <div class="leading-relaxed">
+        <span class="font-extrabold text-pink-700 text-sm">🌸 카테고리별 개수 힌트 🌸</span>
+        <ul class="list-disc list-inside mt-1.5 space-y-1 font-medium text-rose-900">
+          <li><strong class="text-rose-600">Background (3장)</strong>: 펄 켄드릭의 채용, 친구 엘더링과의 만남, 백신 연구 시작 (1~3번)</li>
+          <li><strong class="text-pink-600">Motivation (1장)</strong>: 어린 시절 직접 겪었던 백일해의 아픈 기억 (4번)</li>
+          <li><strong class="text-fuchsia-600">Obstacle (3장)</strong>: 대공황으로 인한 자금 부족 및 무급 부업 연구 (6~8번)</li>
+          <li><strong class="text-amber-600">Response (2장)</strong>: 일 끝난 후 열정적인 연구와 포기하지 않는 노력 (9~10번)</li>
+          <li><strong class="text-purple-600">Purpose (2장)</strong>: 아이들의 건강을 지키고 고통을 줄여주려는 마음 (5, 11번)</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- 카테고리 Drop Zone 영역 (5개 영역) -->
+    <div class="grid grid-cols-1 md:grid-cols-5 gap-3.5 items-start">
+      
+      <!-- 1. BACKGROUND -->
+      <div id="zone-BACKGROUND" data-category="BACKGROUND" onclick="handleCategoryClick('BACKGROUND')" ondragover="handleDragOver(event)" ondrop="handleDrop(event, 'BACKGROUND')" class="drop-zone flex flex-col min-h-[310px] rounded-2xl border-2 border-rose-200 bg-white/70 hover:bg-pink-100/40 transition-all duration-200 p-3.5 cursor-pointer relative shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <span class="px-2.5 py-1 rounded-xl text-xs font-extrabold tracking-wider bg-rose-400 text-white shadow-sm">BACKGROUND</span>
+          <span id="count-BACKGROUND" class="text-[11px] font-bold text-rose-600 bg-rose-100 px-2 py-0.5 rounded-md">0 / 3</span>
+        </div>
+        <div class="mb-3">
+          <div class="text-xs font-bold text-rose-900">배경 (Meeting & Start)</div>
+          <div class="text-[11px] text-rose-400 line-clamp-1">인물들의 만남과 연구 시작</div>
+        </div>
+        <div id="cards-BACKGROUND" class="flex-1 flex flex-col gap-2.5">
+          <div class="placeholder flex-1 flex flex-col items-center justify-center border-2 border-dashed border-rose-200 rounded-xl p-4 text-center text-rose-300 font-medium">
+            <span class="text-xs">카드를 여기에 놓으세요</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. MOTIVATION -->
+      <div id="zone-MOTIVATION" data-category="MOTIVATION" onclick="handleCategoryClick('MOTIVATION')" ondragover="handleDragOver(event)" ondrop="handleDrop(event, 'MOTIVATION')" class="drop-zone flex flex-col min-h-[310px] rounded-2xl border-2 border-pink-200 bg-white/70 hover:bg-pink-100/40 transition-all duration-200 p-3.5 cursor-pointer relative shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <span class="px-2.5 py-1 rounded-xl text-xs font-extrabold tracking-wider bg-pink-400 text-white shadow-sm">MOTIVATION</span>
+          <span id="count-MOTIVATION" class="text-[11px] font-bold text-pink-600 bg-pink-100 px-2 py-0.5 rounded-md">0 / 1</span>
+        </div>
+        <div class="mb-3">
+          <div class="text-xs font-bold text-rose-900">동기 (Personal Reason)</div>
+          <div class="text-[11px] text-rose-400 line-clamp-1">어린 시절 백일해 아픔 경험</div>
+        </div>
+        <div id="cards-MOTIVATION" class="flex-1 flex flex-col gap-2.5">
+          <div class="placeholder flex-1 flex flex-col items-center justify-center border-2 border-dashed border-pink-200 rounded-xl p-4 text-center text-pink-300 font-medium">
+            <span class="text-xs">카드를 여기에 놓으세요</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. OBSTACLE -->
+      <div id="zone-OBSTACLE" data-category="OBSTACLE" onclick="handleCategoryClick('OBSTACLE')" ondragover="handleDragOver(event)" ondrop="handleDrop(event, 'OBSTACLE')" class="drop-zone flex flex-col min-h-[310px] rounded-2xl border-2 border-fuchsia-200 bg-white/70 hover:bg-fuchsia-100/40 transition-all duration-200 p-3.5 cursor-pointer relative shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <span class="px-2.5 py-1 rounded-xl text-xs font-extrabold tracking-wider bg-fuchsia-400 text-white shadow-sm">OBSTACLE</span>
+          <span id="count-OBSTACLE" class="text-[11px] font-bold text-fuchsia-600 bg-fuchsia-100 px-2 py-0.5 rounded-md">0 / 3</span>
+        </div>
+        <div class="mb-3">
+          <div class="text-xs font-bold text-rose-900">장애물 (Difficulty)</div>
+          <div class="text-[11px] text-rose-400 line-clamp-1">돈 부족과 무급 부업 환경</div>
+        </div>
+        <div id="cards-OBSTACLE" class="flex-1 flex flex-col gap-2.5">
+          <div class="placeholder flex-1 flex flex-col items-center justify-center border-2 border-dashed border-fuchsia-200 rounded-xl p-4 text-center text-fuchsia-300 font-medium">
+            <span class="text-xs">카드를 여기에 놓으세요</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. RESPONSE -->
+      <div id="zone-RESPONSE" data-category="RESPONSE" onclick="handleCategoryClick('RESPONSE')" ondragover="handleDragOver(event)" ondrop="handleDrop(event, 'RESPONSE')" class="drop-zone flex flex-col min-h-[310px] rounded-2xl border-2 border-amber-200 bg-white/70 hover:bg-amber-100/40 transition-all duration-200 p-3.5 cursor-pointer relative shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <span class="px-2.5 py-1 rounded-xl text-xs font-extrabold tracking-wider bg-amber-400 text-white shadow-sm">RESPONSE</span>
+          <span id="count-RESPONSE" class="text-[11px] font-bold text-amber-600 bg-amber-100 px-2 py-0.5 rounded-md">0 / 2</span>
+        </div>
+        <div class="mb-3">
+          <div class="text-xs font-bold text-rose-900">대응 (Actions)</div>
+          <div class="text-[11px] text-rose-400 line-clamp-1">근무 후 열정 연구와 끈기</div>
+        </div>
+        <div id="cards-RESPONSE" class="flex-1 flex flex-col gap-2.5">
+          <div class="placeholder flex-1 flex flex-col items-center justify-center border-2 border-dashed border-amber-200 rounded-xl p-4 text-center text-amber-300 font-medium">
+            <span class="text-xs">카드를 여기에 놓으세요</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. PURPOSE -->
+      <div id="zone-PURPOSE" data-category="PURPOSE" onclick="handleCategoryClick('PURPOSE')" ondragover="handleDragOver(event)" ondrop="handleDrop(event, 'PURPOSE')" class="drop-zone flex flex-col min-h-[310px] rounded-2xl border-2 border-purple-200 bg-white/70 hover:bg-purple-100/40 transition-all duration-200 p-3.5 cursor-pointer relative shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <span class="px-2.5 py-1 rounded-xl text-xs font-extrabold tracking-wider bg-purple-400 text-white shadow-sm">PURPOSE</span>
+          <span id="count-PURPOSE" class="text-[11px] font-bold text-purple-600 bg-purple-100 px-2 py-0.5 rounded-md">0 / 2</span>
+        </div>
+        <div class="mb-3">
+          <div class="text-xs font-bold text-rose-900">목적 (Ultimate Goal)</div>
+          <div class="text-[11px] text-rose-400 line-clamp-1">아이들 건강 지키기</div>
+        </div>
+        <div id="cards-PURPOSE" class="flex-1 flex flex-col gap-2.5">
+          <div class="placeholder flex-1 flex flex-col items-center justify-center border-2 border-dashed border-purple-200 rounded-xl p-4 text-center text-purple-300 font-medium">
+            <span class="text-xs">카드를 여기에 놓으세요</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- 카드 보관함 (Deck Pool) -->
+    <section onclick="handleDeckClick()" ondragover="handleDragOver(event)" ondrop="handleDrop(event, 'DECK')" class="mt-2 bg-white/90 border-2 border-pink-200 rounded-2xl p-4 sm:p-5 shadow-md">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+        <div class="flex items-center space-x-2">
+          <span class="w-3 h-3 rounded-full bg-pink-400 animate-ping"></span>
+          <h2 class="text-sm font-extrabold uppercase tracking-wider text-rose-800 flex items-center gap-1.5">
+            <i data-lucide="layers" class="w-4 h-4 text-pink-500"></i> 미배치 카드 보관함
+          </h2>
+          <span id="deck-remaining-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-600">
+            11장 남음
+          </span>
+        </div>
+        <p class="text-xs text-rose-400 font-medium">
+          카드를 잡고 끌거나 선택한 후 상단 영역으로 보내세요.
+        </p>
+      </div>
+
+      <!-- 카드 풀 컨테이너 -->
+      <div id="cards-DECK" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <!-- JS로 동적 생성됨 -->
+      </div>
+
+      <!-- 모든 카드 배치 완료 안내 -->
+      <div id="deck-empty-msg" class="hidden py-8 text-center border-2 border-dashed border-pink-200 rounded-2xl bg-pink-50/50">
+        <i data-lucide="party-popper" class="w-10 h-10 text-pink-500 mx-auto mb-2 animate-bounce"></i>
+        <p class="text-sm font-extrabold text-rose-800">11개 카드가 모두 카테고리에 상륙했습니다!</p>
+        <p class="text-xs text-rose-400 mt-1">상단의 [정답 확인] 버튼을 눌러 점수를 확인해보세요!</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 정답 완성 축하 모달 -->
+  <div id="story-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-rose-950/40 backdrop-blur-md animate-popIn">
+    <div class="bg-white border-4 border-pink-300 rounded-3xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl relative overflow-hidden text-rose-900 max-h-[90vh] flex flex-col">
+      
+      <div class="text-center mb-6">
+        <div class="inline-flex p-3 rounded-2xl bg-gradient-to-tr from-pink-400 to-rose-400 text-white shadow-xl mb-3 animate-float">
+          <i data-lucide="trophy" class="w-8 h-8"></i>
+        </div>
+        <h3 class="text-2xl font-extrabold text-rose-800 tracking-tight">
+          🎉 축하합니다! 스토리 맵 완성!
+        </h3>
+        <p class="text-xs sm:text-sm text-rose-500 mt-1 font-medium">
+          11개의 문장을 참 잘 분류했어요! Pearl Kendrick와 Grace Eldering의 스토리를 함께 읽어보세요.
+        </p>
+      </div>
+
+      <div id="modal-timeline" class="flex-1 overflow-y-auto space-y-3.5 pr-2 py-1">
+        <!-- JS 동적 생성 -->
+      </div>
+
+      <div class="mt-6 pt-4 border-t-2 border-pink-100 flex flex-wrap items-center justify-end gap-3">
+        <button onclick="closeModal(); resetGame();" class="px-4 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          다시 풀어보기
+        </button>
+        <button onclick="closeModal()" class="px-5 py-2 rounded-xl bg-pink-500 hover:bg-pink-600 text-white text-xs font-extrabold shadow-md shadow-pink-300 transition-all">
+          보드로 돌아가기
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- JavaScript 로직 -->
+  <script>
+    // 쉬운 단문으로 정제된 11개 문장 데이터
+    const INITIAL_CARDS = [
+      {
+        id: 'card-1',
+        cardNumber: 'CARD 1',
+        text: 'Pearl Kendrick studied bacteria in college and got a job at the Michigan Department of Health in 1920.',
+        translation: '펄 켄드릭은 대학에서 세균을 공부했고 1920년에 미시간 보건부에 취업했어요.',
+        category: 'BACKGROUND',
+        themeColor: 'border-rose-200 bg-rose-50 text-rose-900 hover:bg-rose-100/80',
+      },
+      {
+        id: 'card-2',
+        cardNumber: 'CARD 2',
+        text: 'There, she met another scientist, Grace Eldering.',
+        translation: '그곳에서 그녀는 또 다른 과학자인 그레이스 엘더링을 만났어요.',
+        category: 'BACKGROUND',
+        themeColor: 'border-rose-200 bg-rose-50 text-rose-900 hover:bg-rose-100/80',
+      },
+      {
+        id: 'card-3',
+        cardNumber: 'CARD 3',
+        text: 'They became good friends and started making a whooping cough vaccine together in 1932.',
+        translation: '두 사람은 좋은 친구가 되었고, 1932년에 함께 백일해 백신을 만들기 시작했어요.',
+        category: 'BACKGROUND',
+        themeColor: 'border-rose-200 bg-rose-50 text-rose-900 hover:bg-rose-100/80',
+      },
+      {
+        id: 'card-4',
+        cardNumber: 'CARD 4',
+        text: 'Both of them had whooping cough as children, so they knew how painful it was.',
+        translation: '두 사람 모두 어릴 때 백일해를 앓았기 때문에 그 병이 얼마나 아픈지 잘 알고 있었어요.',
+        category: 'MOTIVATION',
+        themeColor: 'border-pink-200 bg-pink-50 text-pink-900 hover:bg-pink-100/80',
+      },
+      {
+        id: 'card-5',
+        cardNumber: 'CARD 5',
+        text: 'Both scientists wanted to protect children’s health.',
+        translation: '두 과학자 모두 아이들의 건강을 지키고 싶어 했어요.',
+        category: 'PURPOSE',
+        themeColor: 'border-purple-200 bg-purple-50 text-purple-900 hover:bg-purple-100/80',
+      },
+      {
+        id: 'card-6',
+        cardNumber: 'CARD 6',
+        text: 'Sadly, they had very little research money because of the Great Depression.',
+        translation: '슬프게도 대공황 때문에 연구할 돈이 너무 부족했어요.',
+        category: 'OBSTACLE',
+        themeColor: 'border-fuchsia-200 bg-fuchsia-50 text-fuchsia-900 hover:bg-fuchsia-100/80',
+      },
+      {
+        id: 'card-7',
+        cardNumber: 'CARD 7',
+        text: 'Also, they had to study the vaccine as an extra project after work.',
+        translation: '또, 그들은 일이 끝난 뒤 추가 프로젝트로 백신을 연구해야 했어요.',
+        category: 'OBSTACLE',
+        themeColor: 'border-fuchsia-200 bg-fuchsia-50 text-fuchsia-900 hover:bg-fuchsia-100/80',
+      },
+      {
+        id: 'card-8',
+        cardNumber: 'CARD 8',
+        text: 'It was like doing a second job without getting paid.',
+        translation: '돈을 받지 않고 두 번째 직업을 갖는 것과 같았지요.',
+        category: 'OBSTACLE',
+        themeColor: 'border-fuchsia-200 bg-fuchsia-50 text-fuchsia-900 hover:bg-fuchsia-100/80',
+      },
+      {
+        id: 'card-9',
+        cardNumber: 'CARD 9',
+        text: 'Still, after finishing their daily work, they happily worked on their research.',
+        translation: '그래도 매일 할 일을 마친 후, 기쁜 마음으로 연구를 계속했어요.',
+        category: 'RESPONSE',
+        themeColor: 'border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100/80',
+      },
+      {
+        id: 'card-10',
+        cardNumber: 'CARD 10',
+        text: 'Hard times did not stop them from trying hard.',
+        translation: '힘든 상황도 그들의 끊임없는 노력을 막지 못했어요.',
+        category: 'RESPONSE',
+        themeColor: 'border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100/80',
+      },
+      {
+        id: 'card-11',
+        cardNumber: 'CARD 11',
+        text: 'They did not work for money, but to stop children and families from suffering.',
+        translation: '돈을 벌기 위해서가 아니라, 아이들과 가족들의 고통을 줄여주기 위해 연구했어요.',
+        category: 'PURPOSE',
+        themeColor: 'border-purple-200 bg-purple-50 text-purple-900 hover:bg-purple-100/80',
+      }
+    ];
+
+    const CATEGORIES_CONFIG = {
+      BACKGROUND: { expected: 3, name: 'BACKGROUND', krName: '배경 (Meeting & Start)', badge: 'bg-rose-400 text-white' },
+      MOTIVATION: { expected: 1, name: 'MOTIVATION', krName: '동기 (Personal Reason)', badge: 'bg-pink-400 text-white' },
+      OBSTACLE: { expected: 3, name: 'OBSTACLE', krName: '장애물 (Difficulty)', badge: 'bg-fuchsia-400 text-white' },
+      RESPONSE: { expected: 2, name: 'RESPONSE', krName: '대응 (Actions)', badge: 'bg-amber-400 text-white' },
+      PURPOSE: { expected: 2, name: 'PURPOSE', krName: '목적 (Ultimate Goal)', badge: 'bg-purple-400 text-white' }
+    };
+
+    // 전역 상태
+    let gameState = {
+      deckCards: [],
+      categoryPlacements: {
+        BACKGROUND: [],
+        MOTIVATION: [],
+        OBSTACLE: [],
+        RESPONSE: [],
+        PURPOSE: []
+      },
+      selectedCardId: null,
+      draggedCardId: null,
+      showTranslations: false,
+      soundEnabled: true,
+      checkedResult: null
+    };
+
+    // 오디오 합성
+    function playTone(type) {
+      if (!gameState.soundEnabled) return;
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        const ctx = new AudioContext();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        const now = ctx.currentTime;
+
+        if (type === 'select') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(780, now + 0.08);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.linearRampToValueAtTime(0.01, now + 0.08);
+          osc.start(now);
+          osc.stop(now + 0.08);
+        } else if (type === 'drop') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(400, now);
+          osc.frequency.exponentialRampToValueAtTime(650, now + 0.12);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.linearRampToValueAtTime(0.01, now + 0.12);
+          osc.start(now);
+          osc.stop(now + 0.12);
+        } else if (type === 'success') {
+          [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+            const subOsc = ctx.createOscillator();
+            const subGain = ctx.createGain();
+            subOsc.connect(subGain);
+            subGain.connect(ctx.destination);
+            subOsc.frequency.setValueAtTime(freq, now + i * 0.08);
+            subGain.gain.setValueAtTime(0.15, now + i * 0.08);
+            subGain.gain.linearRampToValueAtTime(0.001, now + i * 0.08 + 0.35);
+            subOsc.start(now + i * 0.08);
+            subOsc.stop(now + i * 0.08 + 0.35);
+          });
+        } else if (type === 'error') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(260, now);
+          osc.frequency.setValueAtTime(200, now + 0.12);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.linearRampToValueAtTime(0.01, now + 0.22);
+          osc.start(now);
+          osc.stop(now + 0.22);
+        }
+      } catch (e) {}
+    }
+
+    // 게임 리셋
+    function resetGame() {
+      const shuffled = [...INITIAL_CARDS].sort(() => Math.random() - 0.5);
+      gameState.deckCards = shuffled;
+      gameState.categoryPlacements = {
+        BACKGROUND: [],
+        MOTIVATION: [],
+        OBSTACLE: [],
+        RESPONSE: [],
+        PURPOSE: []
+      };
+      gameState.selectedCardId = null;
+      gameState.draggedCardId = null;
+      gameState.checkedResult = null;
+
+      document.getElementById('score-status').classList.add('hidden');
+      render();
+    }
+
+    // 카드 위치 찾기
+    function findCardLocation(cardId) {
+      const inDeck = gameState.deckCards.find(c => c.id === cardId);
+      if (inDeck) return { location: 'DECK', card: inDeck };
+
+      for (const cat of Object.keys(gameState.categoryPlacements)) {
+        const found = gameState.categoryPlacements[cat].find(c => c.id === cardId);
+        if (found) return { location: cat, card: found };
+      }
+      return { location: null, card: null };
+    }
+
+    // 카드 이동
+    function moveCardTo(cardId, targetCategory) {
+      const { location: fromLocation, card } = findCardLocation(cardId);
+      if (!card || fromLocation === targetCategory) {
+        gameState.selectedCardId = null;
+        render();
+        return;
+      }
+
+      if (fromLocation === 'DECK') {
+        gameState.deckCards = gameState.deckCards.filter(c => c.id !== cardId);
+      } else {
+        gameState.categoryPlacements[fromLocation] = gameState.categoryPlacements[fromLocation].filter(c => c.id !== cardId);
+      }
+
+      if (targetCategory === 'DECK') {
+        gameState.deckCards.push(card);
+      } else {
+        gameState.categoryPlacements[targetCategory].push(card);
+      }
+
+      playTone('drop');
+      gameState.selectedCardId = null;
+      gameState.checkedResult = null;
+      document.getElementById('score-status').classList.add('hidden');
+
+      render();
+    }
+
+    // 클릭 / 터치 핸들러
+    function handleCardClick(event, cardId) {
+      event.stopPropagation();
+      if (gameState.selectedCardId === cardId) {
+        gameState.selectedCardId = null;
+      } else {
+        gameState.selectedCardId = cardId;
+        playTone('select');
+      }
+      render();
+    }
+
+    function handleCategoryClick(catId) {
+      if (gameState.selectedCardId) {
+        moveCardTo(gameState.selectedCardId, catId);
+      }
+    }
+
+    function handleDeckClick() {
+      if (gameState.selectedCardId) {
+        moveCardTo(gameState.selectedCardId, 'DECK');
+      }
+    }
+
+    // 드래그 앤 드롭
+    function handleDragStart(event, cardId) {
+      gameState.draggedCardId = cardId;
+      event.dataTransfer.setData('text/plain', cardId);
+      event.dataTransfer.effectAllowed = 'move';
+      playTone('select');
+    }
+
+    function handleDragOver(event) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+    }
+
+    function handleDrop(event, targetCategory) {
+      event.preventDefault();
+      const cardId = event.dataTransfer.getData('text/plain') || gameState.draggedCardId;
+      if (cardId) {
+        moveCardTo(cardId, targetCategory);
+      }
+      gameState.draggedCardId = null;
+    }
+
+    // 번역 토글
+    function toggleTranslations() {
+      gameState.showTranslations = !gameState.showTranslations;
+      const btn = document.getElementById('btn-toggle-trans');
+      const label = document.getElementById('label-trans');
+      
+      if (gameState.showTranslations) {
+        btn.className = "flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-pink-500 text-white border-2 border-pink-400 shadow-sm transition-all";
+        label.innerText = '한글 끄기';
+      } else {
+        btn.className = "flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-rose-600 border-2 border-pink-200 hover:bg-pink-100 transition-all shadow-sm";
+        label.innerText = '한글 해석';
+      }
+      render();
+    }
+
+    // 힌트 토글
+    function toggleHint() {
+      const banner = document.getElementById('hint-banner');
+      const btn = document.getElementById('btn-toggle-hint');
+      const isHidden = banner.classList.contains('hidden');
+
+      if (isHidden) {
+        banner.classList.remove('hidden');
+        btn.className = "flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-pink-200 text-pink-700 border-2 border-pink-300 transition-all shadow-sm";
+      } else {
+        banner.classList.add('hidden');
+        btn.className = "flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-rose-600 border-2 border-pink-200 hover:bg-pink-100 transition-all shadow-sm";
+      }
+    }
+
+    // 소리 토글
+    function toggleSound() {
+      gameState.soundEnabled = !gameState.soundEnabled;
+      const icon = document.getElementById('icon-sound');
+      if (gameState.soundEnabled) {
+        icon.setAttribute('data-lucide', 'volume-2');
+        icon.className = 'w-4 h-4 text-pink-500';
+      } else {
+        icon.setAttribute('data-lucide', 'volume-x');
+        icon.className = 'w-4 h-4 text-rose-300';
+      }
+      lucide.createIcons();
+    }
+
+    // 정답 채점
+    function checkAnswers() {
+      let totalPlaced = 0;
+      let correctCount = 0;
+      const results = {};
+
+      Object.keys(gameState.categoryPlacements).forEach(catId => {
+        const cards = gameState.categoryPlacements[catId];
+        totalPlaced += cards.length;
+        cards.forEach(card => {
+          const isCorrect = card.category === catId;
+          results[card.id] = isCorrect;
+          if (isCorrect) correctCount++;
+        });
+      });
+
+      const isComplete = totalPlaced === INITIAL_CARDS.length;
+      const isAllCorrect = isComplete && correctCount === INITIAL_CARDS.length;
+
+      gameState.checkedResult = {
+        isComplete,
+        correctCount,
+        totalCount: INITIAL_CARDS.length,
+        isAllCorrect,
+        results
+      };
+
+      const scoreBadge = document.getElementById('score-status');
+      scoreBadge.classList.remove('hidden');
+      if (isAllCorrect) {
+        scoreBadge.className = "ml-2 px-2.5 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-600 border border-emerald-300";
+        scoreBadge.innerText = `${correctCount} / ${INITIAL_CARDS.length} 정답! (완벽해요!)`;
+        playTone('success');
+        setTimeout(openModal, 600);
+      } else {
+        scoreBadge.className = "ml-2 px-2.5 py-0.5 rounded-full font-bold bg-pink-200 text-pink-700 border border-pink-300";
+        scoreBadge.innerText = `${correctCount} / ${INITIAL_CARDS.length} 정답`;
+        playTone('error');
+      }
+
+      render();
+    }
+
+    // 카드 HTML 엘리먼트 생성
+    function createCardHTML(card, isSelected, resultStatus) {
+      let statusBadge = '';
+      let borderClass = card.themeColor;
+
+      if (isSelected) {
+        borderClass += ' ring-4 ring-pink-400 ring-offset-2 ring-offset-pink-50 scale-[1.02] shadow-lg z-10';
+      }
+
+      if (resultStatus === true) {
+        borderClass = '!border-emerald-400 !bg-emerald-50 !ring-2 !ring-emerald-300 text-emerald-950';
+        statusBadge = `<span class="flex items-center gap-1 text-[10px] font-extrabold text-emerald-700 bg-emerald-200 px-2 py-0.5 rounded-full"><i data-lucide="check" class="w-3 h-3"></i> 정답</span>`;
+      } else if (resultStatus === false) {
+        borderClass = '!border-rose-400 !bg-rose-50 !ring-2 !ring-rose-300 text-rose-950';
+        statusBadge = `<span class="flex items-center gap-1 text-[10px] font-extrabold text-rose-700 bg-rose-200 px-2 py-0.5 rounded-full"><i data-lucide="x" class="w-3 h-3"></i> 오답</span>`;
+      }
+
+      const transHTML = gameState.showTranslations 
+        ? `<p class="text-[11px] text-rose-700 font-medium mt-2 pt-1.5 border-t border-rose-200/60 leading-snug">${card.translation}</p>` 
+        : '';
+
+      const selectNotice = isSelected 
+        ? `<span class="text-[10px] font-extrabold bg-pink-500 text-white px-2 py-0.5 rounded-full animate-bounce">선택됨 ➔ 이동할 영역 터치</span>` 
+        : '';
+
+      return `
+        <div id="${card.id}" 
+             draggable="true" 
+             ondragstart="handleDragStart(event, '${card.id}')" 
+             onclick="handleCardClick(event, '${card.id}')"
+             class="group relative p-3.5 rounded-2xl border-2 transition-all duration-200 cursor-grab active:cursor-grabbing hover:shadow-md ${borderClass}">
+          
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-lg bg-pink-200/70 text-rose-800">
+              ${card.cardNumber}
+            </span>
+            ${statusBadge}
+            ${selectNotice}
+          </div>
+
+          <p class="text-xs font-bold leading-relaxed text-rose-950">
+            ${card.text}
+          </p>
+
+          ${transHTML}
+
+          <button onclick="event.stopPropagation(); moveCardTo('${card.id}', 'DECK')" 
+                  class="absolute -top-1.5 -right-1.5 bg-rose-400 hover:bg-rose-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity shadow-sm" 
+                  title="보관함으로 돌려놓기">
+            <i data-lucide="x" class="w-3 h-3"></i>
+          </button>
+        </div>
+      `;
+    }
+
+    // 화면 전체 다시 그리기
+    function render() {
+      const totalCount = INITIAL_CARDS.length;
+      const placedCount = totalCount - gameState.deckCards.length;
+      const percent = Math.round((placedCount / totalCount) * 100);
+
+      document.getElementById('progress-bar').style.width = percent + '%';
+      document.getElementById('placed-status').innerText = `${placedCount} / ${totalCount}`;
+      document.getElementById('deck-remaining-badge').innerText = `${gameState.deckCards.length}장 남음`;
+
+      // 카테고리 Drop Zone 렌더링
+      Object.keys(CATEGORIES_CONFIG).forEach(catId => {
+        const config = CATEGORIES_CONFIG[catId];
+        const cards = gameState.categoryPlacements[catId] || [];
+        const zoneElem = document.getElementById(`zone-${catId}`);
+        const listElem = document.getElementById(`cards-${catId}`);
+        const countElem = document.getElementById(`count-${catId}`);
+
+        countElem.innerText = `${cards.length} / ${config.expected}`;
+
+        if (gameState.selectedCardId) {
+          zoneElem.className = "drop-zone flex flex-col min-h-[310px] rounded-2xl border-2 border-pink-400 bg-pink-100/50 ring-2 ring-pink-300 transition-all duration-200 p-3.5 cursor-pointer relative shadow-sm";
+        } else {
+          zoneElem.className = "drop-zone flex flex-col min-h-[310px] rounded-2xl border-2 border-rose-200 bg-white/70 hover:bg-pink-100/40 transition-all duration-200 p-3.5 cursor-pointer relative shadow-sm";
+        }
+
+        if (cards.length === 0) {
+          listElem.innerHTML = `
+            <div class="placeholder flex-1 flex flex-col items-center justify-center border-2 border-dashed border-rose-200 rounded-xl p-4 text-center text-rose-300 font-medium">
+              <span class="text-xs">카드를 여기에 놓으세요</span>
+            </div>
+          `;
+        } else {
+          listElem.innerHTML = cards.map(c => {
+            const isSelected = gameState.selectedCardId === c.id;
+            const resStatus = gameState.checkedResult?.results?.[c.id];
+            return createCardHTML(c, isSelected, resStatus);
+          }).join('');
+        }
+      });
+
+      // 미배치 카드 덱 렌더링
+      const deckContainer = document.getElementById('cards-DECK');
+      const emptyMsg = document.getElementById('deck-empty-msg');
+
+      if (gameState.deckCards.length === 0) {
+        deckContainer.innerHTML = '';
+        emptyMsg.classList.remove('hidden');
+      } else {
+        emptyMsg.classList.add('hidden');
+        deckContainer.innerHTML = gameState.deckCards.map(c => {
+          const isSelected = gameState.selectedCardId === c.id;
+          return createCardHTML(c, isSelected, null);
+        }).join('');
+      }
+
+      lucide.createIcons();
+    }
+
+    // 모달 관리
+    function openModal() {
+      const modal = document.getElementById('story-modal');
+      const timelineContainer = document.getElementById('modal-timeline');
+
+      timelineContainer.innerHTML = Object.keys(CATEGORIES_CONFIG).map((catId, idx) => {
+        const cat = CATEGORIES_CONFIG[catId];
+        const cards = gameState.categoryPlacements[catId] || [];
+
+        return `
+          <div class="bg-pink-50 border-2 border-pink-200 rounded-2xl p-4 shadow-sm">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="px-2.5 py-0.5 rounded-xl text-xs font-extrabold ${cat.badge}">
+                ${idx + 1}. ${cat.name}
+              </span>
+              <span class="text-xs font-bold text-rose-800">${cat.krName}</span>
+            </div>
+            <div class="space-y-2 pl-2 border-l-2 border-pink-300 ml-1">
+              ${cards.map(c => `
+                <div class="text-xs font-bold text-rose-900 leading-relaxed">
+                  <span class="font-extrabold text-pink-600 mr-1.5">[${c.cardNumber}]</span>
+                  ${c.text}
+                  <div class="text-[11px] font-medium text-rose-500 mt-0.5">${c.translation}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      modal.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeModal() {
+      document.getElementById('story-modal').classList.add('hidden');
+    }
+
+    // 앱 시작
+    window.onload = function() {
+      resetGame();
+    };
+  </script>
+</body>
+</html>
