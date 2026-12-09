@@ -52,6 +52,26 @@
       background: #ec4899;
     }
   </style>
+<script>/* 정답·오답 효과음: FB.ok() = 밝은 차임, FB.no() = 아쉬운 소리 + "Try again!" */
+window.FB=(function(){
+  let ctx;
+  const ac=()=>{try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();}catch(e){ctx=null}return ctx};
+  const tone=(c,f,t,d,type,vol,f2)=>{const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+0.05)};
+  function ok(){const c=ac();if(!c)return;const t=c.currentTime+0.02;
+    [523.25,659.25,783.99,1046.5].forEach((f,i)=>{tone(c,f,t+i*0.07,0.3,'triangle',0.25);tone(c,f*2,t+i*0.07,0.2,'sine',0.06)});
+    tone(c,1568,t+0.3,0.6,'sine',0.12);tone(c,2093,t+0.38,0.6,'sine',0.08)}
+  function no(){const c=ac();if(c){const t=c.currentTime+0.02;
+      tone(c,311,t,0.28,'triangle',0.28,294);tone(c,155,t,0.28,'sine',0.12,147);
+      tone(c,277,t+0.3,0.6,'triangle',0.28,196);tone(c,139,t+0.3,0.6,'sine',0.12,98)}
+    setTimeout(say,750)}
+  function say(){if(!('speechSynthesis' in window))return;try{
+    const u=new SpeechSynthesisUtterance('Try again!'),vs=speechSynthesis.getVoices(),
+      v=vs.find(v=>/^en-US/i.test(v.lang)&&/Google|Samantha|Aria|Jenny|Zira/i.test(v.name))||vs.find(v=>/^en-US/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang));
+    if(v)u.voice=v;u.lang=v?v.lang:'en-US';u.rate=1;u.pitch=1.1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+  return {ok,no};
+})();
+</script>
 </head>
 
 <body class="min-h-screen bg-pink-50 text-rose-950 flex flex-col font-sans selection:bg-pink-300 selection:text-rose-900 pb-12">
@@ -658,12 +678,12 @@
       if (isAllCorrect) {
         scoreBadge.className = "ml-2 px-2.5 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-600 border border-emerald-300";
         scoreBadge.innerText = `${correctCount} / ${INITIAL_CARDS.length} 정답! (완벽해요!)`;
-        playTone('success');
+        if (gameState.soundEnabled) FB.ok();
         setTimeout(openModal, 600);
       } else {
         scoreBadge.className = "ml-2 px-2.5 py-0.5 rounded-full font-bold bg-pink-200 text-pink-700 border border-pink-300";
         scoreBadge.innerText = `${correctCount} / ${INITIAL_CARDS.length} 정답`;
-        playTone('error');
+        if (gameState.soundEnabled) FB.no();
       }
 
       render();
